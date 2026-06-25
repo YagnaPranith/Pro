@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Owner Portal</title>
+    <style>
+        :root { --bg-color: #0d0d0d; --surface-color: #1a1a1a; --primary-color: #d4af37; --text-color: #f5f5f5; --border-radius: 12px; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; }
+        body { background-color: var(--bg-color); color: var(--text-color); display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+        .container { background-color: var(--surface-color); padding: 40px; border-radius: var(--border-radius); width: 100%; max-width: 500px; text-align: center; border: 1px solid #333; }
+        h2, h3 { color: var(--primary-color); margin-bottom: 20px; }
+        input { width: 100%; padding: 15px; margin-bottom: 20px; background: #222; border: 1px solid #444; color: white; border-radius: 8px; }
+        button { background: var(--primary-color); color: var(--bg-color); border: none; padding: 15px; border-radius: var(--border-radius); cursor: pointer; width: 100%; text-transform: uppercase; font-weight: bold; }
+        .view { display: none; }
+        .view.active { display: block; }
+        .card { background: #222; padding: 15px; border-radius: 8px; margin-bottom: 15px; border-left: 3px solid var(--primary-color); text-align: left; }
+        .media-preview { max-width: 100%; margin-top: 10px; border-radius: 5px; }
+        .lists-container { max-height: 250px; overflow-y: auto; margin-bottom: 20px;}
+        .btn-logout { background: transparent; border: 1px solid #555; color: #aaa; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div id="view-login" class="view active">
+            <h2>OWNER LOGIN</h2>
+            <input type="text" id="username" placeholder="Username">
+            <input type="password" id="password" placeholder="Password">
+            <button onclick="login()">Sign In</button>
+            <a href="index.html" style="display:block; margin-top:15px; color:#888;">Back</a>
+        </div>
+        <div id="view-dashboard" class="view">
+            <h2>Owner Executive</h2>
+            
+            <h3 style="font-size: 16px;">Global Media Vault</h3>
+            <div class="lists-container" id="owner-feed"></div>
+
+            <h3 style="font-size: 16px;">Registered Users</h3>
+            <div class="lists-container" id="owner-users"></div>
+
+            <button class="btn-logout" onclick="logout()">Logout</button>
+        </div>
+    </div>
+    <script>
+        function getDB() { return JSON.parse(localStorage.getItem('premium_db')) || { uploads: [], users: [] }; }
+        function login() {
+            if(!document.getElementById('username').value.trim()) return;
+            document.getElementById('view-login').classList.remove('active');
+            document.getElementById('view-dashboard').classList.add('active');
+            renderDashboard();
+        }
+        function renderDashboard() {
+            const feed = document.getElementById('owner-feed');
+            const users = document.getElementById('owner-users');
+            const db = getDB();
+            
+            feed.innerHTML = db.uploads.length ? '' : '<p>Vault is empty.</p>';
+            db.uploads.forEach(u => {
+                const media = u.type === 'video' ? `<video src="${u.fileUrl}" class="media-preview" controls></video>` : `<img src="${u.fileUrl}" class="media-preview">`;
+                feed.innerHTML += `<div class="card"><span style="color:#d4af37; font-size:12px;">Agent: ${u.agent}</span><p>File: ${u.name}</p>${media}</div>`;
+            });
+
+            users.innerHTML = db.users.length ? '' : '<p>No users yet.</p>';
+            db.users.forEach(user => {
+                users.innerHTML += `<div class="card" style="padding: 10px;"><p>Username: <strong>${user}</strong></p></div>`;
+            });
+        }
+        function logout() { window.location.href = 'index.html'; }
+    </script>
+</body>
+</html>

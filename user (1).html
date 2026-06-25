@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>User Portal</title>
+<style>
+:root{--bg:#0d0d0d;--surface:#1a1a1a;--gold:#d4af37;--text:#f5f5f5;}
+*{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif}
+body{background:var(--bg);color:var(--text);display:flex;justify-content:center;align-items:center;min-height:100vh}
+.container{width:100%;max-width:650px;background:var(--surface);padding:35px;border-radius:12px;border:1px solid #333}
+.view{display:none}.view.active{display:block}
+h2,h3{text-align:center;color:var(--gold);margin-bottom:20px}
+input{width:100%;padding:14px;margin-bottom:15px;background:#222;color:#fff;border:1px solid #444;border-radius:8px}
+button{width:100%;padding:14px;background:var(--gold);border:none;border-radius:8px;font-weight:bold;cursor:pointer;margin-bottom:12px}
+.btn-back,.btn-logout{background:#333;color:#fff}
+.card{background:#222;border-left:4px solid var(--gold);padding:15px;border-radius:8px;margin-bottom:15px}
+.media-preview{width:100%;margin-top:10px;border-radius:6px}
+.lists-container{max-height:450px;overflow-y:auto}
+a{color:#999;text-decoration:none;display:block;text-align:center;margin-top:15px}
+</style>
+</head>
+<body>
+<div class="container">
+<div id="view-login" class="view active">
+<h2>USER LOGIN</h2>
+<input id="username" placeholder="Username">
+<input id="password" type="password" placeholder="Password">
+<button onclick="login()">Sign In</button>
+<a href="index.html">Back</a>
+</div>
+
+<div id="view-dashboard" class="view">
+<h2>User Portal</h2>
+<div id="user-feed" class="lists-container"></div>
+<button class="btn-logout" onclick="logout()">Logout</button>
+</div>
+</div>
+
+<script>
+function getDB(){
+ return JSON.parse(localStorage.getItem("premium_db"))||{uploads:[],users:[]};
+}
+
+async function login(){
+ const username=document.getElementById("username").value.trim();
+ const password=document.getElementById("password").value.trim();
+
+ if(!username||!password){
+   alert("Enter username and password");
+   return;
+ }
+
+ try{
+   const res=await fetch("userinfo.json");
+   if(!res.ok){alert("userinfo.json not found");return;}
+   const users=await res.json();
+
+   const user=users.find(u=>u.username===username);
+   if(!user){alert("Username not found");return;}
+   if(user.password!==password){alert("Incorrect password");return;}
+
+   let db=getDB();
+   if(!db.users.includes(username)){
+      db.users.push(username);
+      localStorage.setItem("premium_db",JSON.stringify(db));
+   }
+
+   document.getElementById("view-login").classList.remove("active");
+   document.getElementById("view-dashboard").classList.add("active");
+   renderAgents();
+
+ }catch(e){
+   console.error(e);
+   alert("Unable to load userinfo.json");
+ }
+}
+
+function renderAgents(){
+ const feed=document.getElementById("user-feed");
+ const db=getDB();
+
+ feed.innerHTML="";
+
+ if(db.uploads.length===0){
+   feed.innerHTML="<p>No agent uploads available.</p>";
+   return;
+ }
+
+ const agents=[...new Set(db.uploads.map(x=>x.agent))];
+
+ agents.forEach(agent=>{
+   const btn=document.createElement("button");
+   btn.textContent=agent;
+   btn.onclick=()=>showAgentUploads(agent);
+   feed.appendChild(btn);
+ });
+}
+
+function showAgentUploads(agent){
+ const feed=document.getElementById("user-feed");
+ const db=getDB();
+ const uploads=db.uploads.filter(x=>x.agent===agent);
+
+ let html='<button class="btn-back" onclick="renderAgents()">← Back to Agents</button>';
+ html+='<h3>'+agent+' Uploads</h3>';
+
+ if(uploads.length===0){
+   html+="<p>No uploads.</p>";
+ }
+
+ uploads.forEach(u=>{
+   html+='<div class="card">';
+   html+='<p><strong>File:</strong> '+u.name+'</p>';
+
+   if(u.type==="video"){
+      html+='<video class="media-preview" controls src="'+u.fileUrl+'"></video>';
+   }else{
+      html+='<img class="media-preview" src="'+u.fileUrl+'">';
+   }
+
+   html+='</div>';
+ });
+
+ feed.innerHTML=html;
+}
+
+function logout(){
+ location.href="index.html";
+}
+</script>
+</body>
+</html>

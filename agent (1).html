@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Agent Portal</title>
+<style>
+:root{--bg:#0d0d0d;--surface:#1a1a1a;--gold:#d4af37;--text:#f5f5f5}
+*{box-sizing:border-box;margin:0;padding:0;font-family:Arial,sans-serif}
+body{background:var(--bg);color:var(--text);display:flex;justify-content:center;align-items:center;min-height:100vh}
+.container{background:var(--surface);padding:35px;border-radius:12px;width:100%;max-width:650px;border:1px solid #333}
+.view{display:none}.view.active{display:block}
+h2,h3{color:var(--gold);margin-bottom:20px;text-align:center}
+input,textarea{width:100%;padding:14px;margin-bottom:15px;background:#222;border:1px solid #444;color:#fff;border-radius:8px}
+textarea{height:100px;resize:vertical}
+button{width:100%;padding:14px;border:none;border-radius:8px;background:var(--gold);font-weight:bold;cursor:pointer;margin-bottom:10px}
+.btn-logout{background:#333;color:#fff}
+.card{background:#222;border-left:4px solid var(--gold);padding:15px;border-radius:8px;margin-bottom:15px}
+.media-preview{width:100%;margin-top:10px;border-radius:6px}
+.note{margin-top:12px;background:#111;padding:10px;border-radius:6px}
+.delete-btn{background:#c0392b;color:#fff;margin-top:10px}
+.custom-file{display:block;border:1px dashed var(--gold);padding:15px;text-align:center;color:var(--gold);cursor:pointer;border-radius:8px;margin-bottom:15px}
+.feed{max-height:350px;overflow:auto}
+a{display:block;text-align:center;color:#888;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="container">
+<div id="login" class="view active">
+<h2>AGENT LOGIN</h2>
+<input id="username" placeholder="Username">
+<input id="password" type="password" placeholder="Password">
+<button onclick="login()">Sign In</button>
+<a href="index.html">Back</a>
+</div>
+
+<div id="dash" class="view">
+<h2>Agent Portal</h2>
+
+<label class="custom-file">
+<input type="file" id="file-input" accept="image/*,video/*" style="display:none"
+onchange="document.getElementById('fname').innerText=this.files.length?this.files[0].name:'Select File'">
+<span id="fname">Select Image / Video</span>
+</label>
+
+<textarea id="file-note" placeholder="Enter a note (Required)"></textarea>
+
+<button onclick="uploadFile()">Upload</button>
+
+<h3>Your Uploads</h3>
+<div id="agent-feed" class="feed"></div>
+
+<button class="btn-logout" onclick="logout()">Logout</button>
+</div>
+</div>
+
+<script>
+let currentUser="";
+
+function getDB(){
+ return JSON.parse(localStorage.getItem("premium_db"))||{uploads:[],users:[]};
+}
+
+async function login(){
+ currentUser=username.value.trim();
+ const pass=password.value.trim();
+ if(!currentUser||!pass){alert("Enter username & password");return;}
+ try{
+   const res=await fetch("userinfo.json");
+   const users=await res.json();
+   const user=users.find(x=>x.username===currentUser);
+   if(!user){alert("Username not found");return;}
+   if(user.password!==pass){alert("Incorrect password");return;}
+   login.classList.remove("active");
+   dash.classList.add("active");
+   renderFeed();
+ }catch(e){alert("Unable to load userinfo.json");}
+}
+
+function uploadFile(){
+ const file=document.getElementById("file-input").files[0];
+ const note=document.getElementById("file-note").value.trim();
+
+ if(!file){alert("Select a file.");return;}
+ if(note===""){alert("Note is mandatory.");return;}
+
+ const reader=new FileReader();
+ reader.onload=function(e){
+   let db=getDB();
+   db.uploads.push({
+      id:Date.now(),
+      agent:currentUser,
+      fileUrl:e.target.result,
+      type:file.type.startsWith("video")?"video":"image",
+      name:file.name,
+      note:note
+   });
+   localStorage.setItem("premium_db",JSON.stringify(db));
+   fileInputReset();
+   renderFeed();
+   alert("Uploaded successfully.");
+ };
+ reader.readAsDataURL(file);
+}
+
+function fileInputReset(){
+ document.getElementById("file-input").value="";
+ document.getElementById("file-note").value="";
+ document.getElementById("fname").innerText="Select Image / Video";
+}
+
+function deleteUpload(id){
+ if(!confirm("Delete this upload?")) return;
+ let db=getDB();
+ db.uploads=db.uploads.filter(x=>x.id!==id);
+ localStorage.setItem("premium_db",JSON.stringify(db));
+ renderFeed();
+}
+
+function renderFeed(){
+ const feed=document.getElementById("agent-feed");
+ const db=getDB();
+ const uploads=db.uploads.filter(x=>x.agent===currentUser);
+
+ feed.innerHTML="";
+ if(!uploads.length){feed.innerHTML="<p>No uploads yet.</p>";return;}
+
+ uploads.forEach(u=>{
+   feed.innerHTML+=`
+   <div class="card">
+     <p><b>File:</b> ${u.name}</p>
+     ${u.type==="video"
+       ? `<video class="media-preview" controls src="${u.fileUrl}"></video>`
+       : `<img class="media-preview" src="${u.fileUrl}">`}
+     <div class="note"><b>Note:</b><br>${u.note}</div>
+     <button class="delete-btn" onclick="deleteUpload(${u.id})">Delete Upload</button>
+   </div>`;
+ });
+}
+
+function logout(){location.href="index.html";}
+</script>
+</body>
+</html>
